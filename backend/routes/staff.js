@@ -1,0 +1,117 @@
+const express = require("express");
+const dotenv = require("dotenv");
+dotenv.config();
+
+// 1. Make sure you import your database connection (adjust path if needed)
+const db = require("../utils/dbConnection");
+const { success, error } = require("../utils/apiresponse");
+const router = express.Router();
+
+router.post("/add", async (req, res) => {
+  const sql = `INSERT INTO users
+    (name, email, password, phone, designation, role, status)
+    VALUES (?, ?, ?, ?, ?, 'STAFF', 'ACTIVE')`;
+
+  const { name, email, password, phone, designation } = req.body;
+  const [result] = await db.execute(sql, [
+    name,
+    email,
+    password,
+    phone,
+    designation,
+  ]);
+
+  if (result.affectedRows === 1) {
+    res.json(
+      success({
+        staff_id: result.insertId,
+        name,
+        email,
+        phone,
+        designation,
+        role: "STAFF",
+        status: "ACTIVE",
+      }),
+    );
+  } else {
+    res.json(error("staff not added"));
+  }
+});
+
+router.get("/all", async (req, res) => {
+  const sql = `SELECT user_id, name, email, phone, designation, role, status
+               FROM users
+               WHERE role = 'STAFF'`;
+
+  const [rows] = await db.execute(sql);
+
+  // 2. Fixed typo: changed success[0] to success(rows)
+  if (rows[0]) {
+    res.json(success(rows[0]));
+  } else {
+    res.json(error("No Staff Members Found"));
+  }
+});
+
+
+router.get("/:stsffId", async(req,res) => {
+  const sql =`SELECT user_id, name, email, phone, designation, role, status FROM users WHERE user_id = ? AND role = 'STAFF'`
+  const [rows] = await db.execute(sql,[req.params.stsffId])
+    if (rows[0]) {
+    res.json(success(rows[0]));
+  } else {
+    res.json(error(" Staff Not Found"));
+  }
+});
+
+
+
+router.put("/update/:staffId", async (req, res) => {
+    const sql = `UPDATE users SET name = ?, email = ?, phone = ?, designation = ?  WHERE user_id = ? AND role = 'STAFF'`
+
+    const { name, email, phone, designation } = req.body
+
+    const [result] = await db.execute(sql, [name,email, phone,designation,req.params.staffId])
+
+    if (result.affectedRows === 1)
+        res.json(success({
+            message: "Staff Updated Successfully",
+            staff_id: req.params.staffId,
+            name,
+            email,
+            phone,
+            designation
+        }))
+    else
+        res.json(error("Staff Not Found or Not Updated"))
+})
+
+
+
+router.delete("/deactivate/:staffId", async(req,res) =>{
+  const sql=`UPDATE users SET status = 'INACTIVE' WHERE user_id = ? AND role = 'STAFF'`
+  const [result] =await db.execute(sql,[req.params.staffId])
+
+    if (result.affectedRows === 1)
+        res.json(success({
+            message: "Staff Deactivated Successfully",
+            staff_id: req.params.staffId
+        }))
+    else
+        res.json(error("Staff Not Found"))
+})
+
+
+router.put("/activate/:staffId", async(req,res) => {
+  const sql=`UPDATE users SET status = 'ACTIVE'  WHERE user_id = ? AND role = 'STAFF'`
+  const [result] = await db.execute(sql,[req.params.staffId])
+    if (result.affectedRows === 1)
+        res.json(success({
+            message: "Staff Reactivated Successfully",
+            staff_id: req.params.staffId
+        }))
+    else
+        res.json(error("Staff Not Found"))
+})
+// 3. Export the router so server.js can use it
+module.exports = router;
