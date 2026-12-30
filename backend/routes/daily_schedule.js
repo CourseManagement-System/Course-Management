@@ -1,27 +1,10 @@
 
 const express = require("express");
-const jwt = require("jsonwebtoken");
 const router = express.Router();
 
 const db = require("../utils/dbConnection");
 const { success, error } = require("../utils/apiresponse");
-
-// Authentication Middleware
-const authMiddleware = (req, res, next) => {
-    try {
-        const token = req.headers.authorization?.split(" ")[1];
-
-        if (!token) {
-            return res.status(401).json(error("Token required"));
-        }
-
-        req.user = jwt.verify(token, process.env.JWT_SECRET);
-        next();
-
-    } catch (err) {
-        return res.status(401).json(error("Invalid or expired token"));
-    }
-};
+const { authenticate, authorize } = require("../middleware/auth");
 
 // Allowed session types and statuses
 const validTypes = ["THEORY", "LAB", "PRACTICAL"];
@@ -151,7 +134,7 @@ const hasTeachingLogs = async (connection, scheduleId) => {
 // Create Daily Schedule
 // =====================================
 
-router.post("/add", authMiddleware, async (req, res) => {
+router.post("/add", authenticate, authorize("ADMIN"), async (req, res) => {
     let connection;
 
     try {
@@ -306,7 +289,7 @@ router.get("/all", async (req, res) => {
 // List schedules assigned to logged-in staff
 // =====================================
 
-router.get("/my", authMiddleware, async (req, res) => {
+router.get("/my", authenticate, async (req, res) => {
     try {
         const staffId = req.user.user_id;
 
@@ -334,7 +317,7 @@ router.get("/my", authMiddleware, async (req, res) => {
 // Get selected schedule details
 // =====================================
 
-router.get("/:scheduleId", authMiddleware, async (req, res) => {
+router.get("/:scheduleId", authenticate, async (req, res) => {
     try {
         const scheduleId = req.params.scheduleId;
         const userId = req.user.user_id;
@@ -403,7 +386,7 @@ router.get("/:scheduleId", authMiddleware, async (req, res) => {
 // Update Daily Schedule (Admin Only)
 // =====================================
 
-router.put("/:scheduleId", authMiddleware, async (req, res) => {
+router.put("/:scheduleId", authenticate, authorize("ADMIN"), async (req, res) => {
     let connection;
 
     try {
@@ -536,7 +519,7 @@ router.put("/:scheduleId", authMiddleware, async (req, res) => {
 // Delete Daily Schedule (Admin Only)
 // =====================================
 
-router.delete("/:scheduleId", authMiddleware, async (req, res) => {
+router.delete("/:scheduleId", authenticate, authorize("ADMIN"), async (req, res) => {
     let connection;
 
     try {
