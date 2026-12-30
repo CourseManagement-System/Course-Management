@@ -4,12 +4,39 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const db = require("../utils/dbConnection");
 const { success, error } = require("../utils/apiresponse");
 
 const router = express.Router();
 
-router.post("/add", async (req, res) => {
+// Authentication Middleware
+const authMiddleware = (req, res, next) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+
+        if (!token) {
+            return res.status(401).json(error("Token required"));
+        }
+
+        req.user = jwt.verify(token, process.env.JWT_SECRET);
+        next();
+
+    } catch (err) {
+        return res.status(401).json(error("Invalid or expired token"));
+    }
+};
+
+// Admin Authorization Middleware
+const adminMiddleware = (req, res, next) => {
+    if (req.user.role.toUpperCase() !== "ADMIN") {
+        return res.status(403).json(error("Access denied. Admin only"));
+    }
+
+    next();
+};
+
+router.post("/add", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `INSERT INTO users
         (name, email, password, phone, designation, role, status)
         VALUES (?, ?, ?, ?, ?, 'STAFF', 'ACTIVE')`;
@@ -44,7 +71,7 @@ router.post("/add", async (req, res) => {
     }
 });
 
-router.get("/all", async (req, res) => {
+router.get("/all", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `SELECT user_id, name, email, phone, designation, role, status
                  FROM users
                  WHERE role = 'STAFF'`;
@@ -58,7 +85,7 @@ router.get("/all", async (req, res) => {
     }
 });
 
-router.get("/:staffId", async (req, res) => {
+router.get("/:staffId", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `SELECT user_id, name, email, phone, designation, role, status
                  FROM users
                  WHERE user_id = ? AND role = 'STAFF'`;
@@ -72,7 +99,7 @@ router.get("/:staffId", async (req, res) => {
     }
 });
 
-router.put("/update/:staffId", async (req, res) => {
+router.put("/update/:staffId", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `UPDATE users
                  SET name = ?, email = ?, phone = ?, designation = ?
                  WHERE user_id = ? AND role = 'STAFF'`;
@@ -103,7 +130,7 @@ router.put("/update/:staffId", async (req, res) => {
     }
 });
 
-router.delete("/deactivate/:staffId", async (req, res) => {
+router.delete("/deactivate/:staffId", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `UPDATE users
                  SET status = 'INACTIVE'
                  WHERE user_id = ? AND role = 'STAFF'`;
@@ -122,7 +149,7 @@ router.delete("/deactivate/:staffId", async (req, res) => {
     }
 });
 
-router.put("/activate/:staffId", async (req, res) => {
+router.put("/activate/:staffId", authMiddleware, adminMiddleware, async (req, res) => {
     const sql = `UPDATE users
                  SET status = 'ACTIVE'
                  WHERE user_id = ? AND role = 'STAFF'`;
