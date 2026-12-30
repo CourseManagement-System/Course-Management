@@ -2,11 +2,11 @@
 const express = require("express");
 const db = require("../utils/dbConnection");
 const { success, error } = require("../utils/apiresponse");
-
+const { authenticate, authorize } = require("../middleware/auth");
 const router = express.Router();
-
+router.use(authenticate);
 // 1. ADD MODULE
-router.post("/add", async (req, res) => {
+router.post("/add", authenticate, authorize("ADMIN"),async (req, res) => {
     try {
 
         const { courseId, moduleName, description, plannedHours, status } = req.body;
@@ -59,7 +59,7 @@ router.post("/add", async (req, res) => {
 });
 
 //2. GET MODULES BY COURSE ID
-router.get("/courses/:courseId", async (req, res) => {
+router.get("/courses/:courseId", authenticate, authorize("ADMIN", "STAFF"), async (req, res) => {
     try {
         const sql = "SELECT * FROM modules WHERE course_id=?";
 
@@ -73,7 +73,7 @@ router.get("/courses/:courseId", async (req, res) => {
 
 
 // 3. GET MODULE BY MODULE ID
-router.get("/:moduleId", async (req, res) => {
+router.get("/:moduleId",authenticate, authorize("ADMIN", "STAFF"), async (req, res) => {
     try {
         const sql = "SELECT * FROM modules WHERE module_id=?";
 
@@ -91,7 +91,7 @@ router.get("/:moduleId", async (req, res) => {
 
 
 // 4. UPDATE MODULE
-router.put("/:moduleId", async (req, res) => {
+router.put("/:moduleId",authenticate, authorize("ADMIN"), async (req, res) => {
     try {
         const sql = "UPDATE modules SET module_name=?, description=?, planned_hours=?, status=? WHERE module_id=?";
 
@@ -133,7 +133,7 @@ router.put("/:moduleId", async (req, res) => {
 
 
 // 5. DELETE MODULE
-router.delete("/:moduleId", async (req, res) => {
+router.delete("/:moduleId",authenticate, authorize("ADMIN"),  async (req, res) => {
     try {
         const moduleId = req.params.moduleId;
 
