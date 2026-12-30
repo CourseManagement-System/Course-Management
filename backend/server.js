@@ -17,6 +17,8 @@ app.use('/staff', staffRouter)
 app.use("/logs", logsRouter)
 app.use("/auth", authRouter)
 app.use("/modules", moduleRouter)
+
+
 app.use("/courses",courseRouter)
 
 app.listen(process.env.PORT, (error) => {
