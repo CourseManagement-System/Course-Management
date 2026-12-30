@@ -2,8 +2,10 @@
 const express = require("express");
 const router = express.Router();
 
+
 const db = require("../utils/dbConnection");
 const { success, error } = require("../utils/apiresponse");
+const { authenticate, authorize } = require("../middleware/auth");
 
 
 // Get day name from date
@@ -406,7 +408,7 @@ async function deleteGeneratedData(connection, weeklyScheduleId) {
 
 
 // POST: Add weekly schedule
-router.post("/add", async (req, res) => {
+router.post("/add", authenticate, authorize("ADMIN"),async (req, res) => {
 
     const connection = await db.getConnection();
 
@@ -481,7 +483,7 @@ router.post("/add", async (req, res) => {
 
 
 // GET: Get all weekly schedules
-router.get("/all", async (req, res) => {
+router.get("/all", authenticate, authorize("ADMIN", "STAFF"),async (req, res) => {
 
     try {
 
@@ -505,7 +507,7 @@ router.get("/all", async (req, res) => {
 
 
 // GET: Get one weekly schedule
-router.get("/:weeklyScheduleId", async (req, res) => {
+router.get("/:weeklyScheduleId", authenticate, authorize("ADMIN", "STAFF"), async (req, res) => {
 
     try {
 
@@ -572,7 +574,7 @@ router.get("/:weeklyScheduleId", async (req, res) => {
 
 
 // PUT: Update weekly schedule
-router.put("/:weeklyScheduleId", async (req, res) => {
+router.put("/:weeklyScheduleId", authenticate, authorize("ADMIN"), async (req, res) => {
 
     const connection = await db.getConnection();
 
@@ -671,7 +673,7 @@ router.put("/:weeklyScheduleId", async (req, res) => {
 
 
 // DELETE: Delete weekly schedule
-router.delete("/:weeklyScheduleId", async (req, res) => {
+router.delete("/:weeklyScheduleId", authenticate, authorize("ADMIN"),async (req, res) => {
 
     const connection = await db.getConnection();
 
