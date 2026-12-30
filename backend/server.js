@@ -7,10 +7,14 @@ const app = express();
 
 // Import routes
 const authRouter = require("./routes/auth");
+
 const staffRouter = require("./routes/staff");
 const logsRouter = require("./routes/teaching_logs");
 const moduleRouter = require("./routes/modules");
 const dailyScheduleRouter = require("./routes/daily_schedule");
+
+
+
 
 
 // Middleware
@@ -24,6 +28,9 @@ app.use("/modules", moduleRouter);
 
 // Daily Schedule Route
 app.use("/daily_schedule", dailyScheduleRouter);
+
+
+app.use("/courses",courseRouter)
 
 
 app.listen(process.env.PORT, (error) => {
