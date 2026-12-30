@@ -32,6 +32,7 @@ router.post("/login", async (req, res) => {
     }
 const isMatched = await bcrypt.compare(password, user.password);
 
+
 if (!isMatched) {
   return res.json(error("Invalid email or password"));
 }

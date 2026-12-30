@@ -2,10 +2,10 @@
 const express = require('express');
 const db = require('../utils/dbConnection');
 const { success, error } = require('../utils/apiresponse');
-
+const { authenticate, authorize }=require('../middleware/auth');
 const router = express.Router();
 
-router.post('/add', async (req, res) => {
+router.post('/add',authenticate,authorize("ADMIN"), async (req, res) => {
     try {
         const {course_name, description, start_date, end_date,total_planned_hours, status} = req.body;
 
@@ -28,7 +28,7 @@ router.post('/add', async (req, res) => {
     }
 });
 
-router.get('/all', async (req, res) => {
+router.get('/all',authenticate,authorize("ADMIN","STAFF"), async (req, res) => {
     try {
         const sql = "SELECT * FROM courses";
 
@@ -41,7 +41,7 @@ router.get('/all', async (req, res) => {
     }
 });
 
-router.get('/:courseId', async (req, res) => {
+router.get('/:courseId',authenticate,authorize("ADMIN","STAFF"), async (req, res) => {
     try {
         const courseId = req.params.courseId;
 
@@ -60,7 +60,7 @@ router.get('/:courseId', async (req, res) => {
     }
 });
 
-router.put('/:courseId', async (req, res) => {
+router.put('/:courseId',authenticate,authorize("ADMIN"), async (req, res) => {
     try {
         const courseId = req.params.courseId;
 
@@ -91,7 +91,7 @@ router.put('/:courseId', async (req, res) => {
 
 
 
-router.delete('/:courseId', async (req, res) => {
+router.delete('/:courseId',authenticate,authorize("ADMIN"), async (req, res) => {
     try {
         const courseId = req.params.courseId;
 
