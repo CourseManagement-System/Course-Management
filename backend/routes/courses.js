@@ -52,7 +52,7 @@ router.get('/:courseId', async (req, res) => {
         if (rows.length === 0) {
             return res.status(404).json(error("Course not found"));
         }
-
+-
         res.json(success(rows[0]));
     }
     catch (err) {
