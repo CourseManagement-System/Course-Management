@@ -1,26 +1,30 @@
-const express = require('express')
-const dotenv = require("dotenv")
-dotenv.config()
+const express = require("express");
+const dotenv = require("dotenv");
 
-const app = express()
+dotenv.config();
 
+const app = express();
+
+// Import routes
 const authRouter = require("./routes/auth");
-const staffRouter = require('./routes/staff')
-const logsRouter = require("./routes/teaching_logs")
-const moduleRouter = require("./routes/modules")
-
-app.use(express.json())
-
-app.use('/staff', staffRouter)
-
-app.use("/logs", logsRouter)
-app.use("/auth", authRouter)
-app.use("/modules", moduleRouter)
+const staffRouter = require("./routes/staff");
+const logsRouter = require("./routes/teaching_logs");
+const moduleRouter = require("./routes/modules");
+const dailyScheduleRouter = require("./routes/daily_schedule");
 
 
-app.use("/logs",logsRouter)
+// Middleware
+app.use(express.json());
+
+// Register routes
 app.use("/auth", authRouter);
-app.use("/modules",moduleRouter)
+app.use("/staff", staffRouter);
+app.use("/logs", logsRouter);
+app.use("/modules", moduleRouter);
+
+// Daily Schedule Route
+app.use("/daily_schedule", dailyScheduleRouter);
+
 
 app.listen(process.env.PORT, (error) => {
     console.log(`Server started on port ${process.env.PORT}`)
