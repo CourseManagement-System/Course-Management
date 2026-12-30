@@ -2,22 +2,27 @@
 const express = require("express");
 const db = require("../utils/dbConnection");
 const { success, error } = require("../utils/apiresponse.js");
+const { authenticate, authorize } = require("../middleware/auth");
 
 const router = express.Router();
 
 // 1. ADD Teaching Log
 
-router.post("/add", async (req, res) => {
+
+// 1. ADD Teaching Log
+
+router.post("/add", authenticate, authorize("STAFF"), async (req, res) => {
     try {
         const {
             scheduleId,
-            staff_id,
             topicsCovered,
             actualStartTime,
             actualEndTime,
             hoursCompleted,
             remarks = null
         } = req.body;
+
+        const staff_id = req.user.user_id;
 
         // Check whether staff is assigned to the schedule
         const [rows] = await db.execute(
@@ -57,14 +62,15 @@ router.post("/add", async (req, res) => {
     }
 });
 
-
 // 2. GET My Teaching Logs
 
-router.get("/my/:staff_id", async (req, res) => {
+router.get("/my", authenticate, authorize("STAFF"), async (req, res) => {
     try {
+        const staff_id = req.user.user_id;
+
         const sql = "SELECT * FROM teaching_logs WHERE staff_id=?";
 
-        const [rows] = await db.execute(sql, [req.params.staff_id]);
+        const [rows] = await db.execute(sql, [staff_id]);
 
         if (rows.length > 0)
             res.json(success(rows));
@@ -79,7 +85,7 @@ router.get("/my/:staff_id", async (req, res) => {
 
 // 3. GET All Teaching Logs
 
-router.get("/all", async (req, res) => {
+router.get("/all",authenticate, authorize("ADMIN"), async (req, res) => {
     try {
         const sql = "SELECT * FROM teaching_logs";
 
@@ -98,11 +104,19 @@ router.get("/all", async (req, res) => {
 
 // 4. GET Teaching Log By ID
 
-router.get("/:log_id", async (req, res) => {
+router.get("/:log_id", authenticate, async (req, res) => {
     try {
-        const sql = "SELECT * FROM teaching_logs WHERE log_id=?";
+        let sql = "SELECT * FROM teaching_logs WHERE log_id=?";
+        let params = [req.params.log_id];
 
-        const [rows] = await db.execute(sql, [req.params.log_id]);
+        if (req.user.role === "STAFF") {
+            sql += " AND staff_id=?";
+            params.push(req.user.user_id);
+        } else if (req.user.role !== "ADMIN") {
+            return res.json(error("Forbidden"));
+        }
+
+        const [rows] = await db.execute(sql, params);
 
         if (rows.length > 0)
             res.json(success(rows[0]));
@@ -114,20 +128,22 @@ router.get("/:log_id", async (req, res) => {
     }
 });
 
-
 // 5. UPDATE Teaching Log
 
 
-router.put("/:log_id", async (req, res) => {
+// 5. UPDATE Teaching Log
+
+router.put("/:log_id", authenticate, authorize("STAFF"), async (req, res) => {
     try {
         const {
-            staff_id,
             topicsCovered,
             actualStartTime,
             actualEndTime,
             hoursCompleted,
             remarks
         } = req.body;
+
+        const staff_id = req.user.user_id;
 
         const sql = `UPDATE teaching_logs
         SET topics_covered=?,
@@ -164,29 +180,37 @@ router.put("/:log_id", async (req, res) => {
 });
 
 
-
 // 6. DELETE Teaching Log
 // DELETE Teaching Log
 
-router.delete("/:log_id", async (req, res) => {
+// 6. DELETE Teaching Log
 
-    const sql = `DELETE FROM teaching_logs
-    WHERE log_id=?
-    AND status IN ('PENDING', 'REJECTED')`;
+router.delete("/:log_id", authenticate, authorize("STAFF"), async (req, res) => {
+    try {
+        const sql = `DELETE FROM teaching_logs
+        WHERE log_id=?
+        AND staff_id=?
+        AND status IN ('PENDING', 'REJECTED')`;
 
-    const [result] = await db.execute(sql, [
-        req.params.log_id
-    ]);
+        const [result] = await db.execute(sql, [
+            req.params.log_id,
+            req.user.user_id
+        ]);
 
-    if (result.affectedRows === 1)
-        res.json(success("Teaching log deleted successfully"));
-    else
-        res.json(error("Teaching log not found or cannot be deleted"));
+        if (result.affectedRows === 1)
+            res.json(success("Teaching log deleted successfully"));
+        else
+            res.json(error("Teaching log not found or cannot be deleted"));
+
+    } catch (err) {
+        res.json(error(err.message));
+    }
 });
+// 7. REVIEW Teaching Log (Admin)
 
 // 7. REVIEW Teaching Log (Admin)
 
-router.put("/:log_id/review", async (req, res) => {
+router.put("/:log_id/review", authenticate, authorize("ADMIN"), async (req, res) => {
     try {
         const { status, rejectionReason } = req.body;
 
@@ -199,12 +223,14 @@ router.put("/:log_id/review", async (req, res) => {
         const sql = `UPDATE teaching_logs
         SET status=?,
             rejection_reason=?,
+            reviewed_by=?,
             reviewed_at=CURRENT_TIMESTAMP
         WHERE log_id=? AND status='PENDING'`;
 
         const [result] = await db.execute(sql, [
             status.toUpperCase(),
             status === "rejected" ? rejectionReason : null,
+            req.user.user_id,
             req.params.log_id
         ]);
 
@@ -214,7 +240,6 @@ router.put("/:log_id/review", async (req, res) => {
         // Check session completion only after approval
         if (status === "approved") {
 
-            // Get schedule ID
             const [rows] = await db.execute(
                 "SELECT schedule_id FROM teaching_logs WHERE log_id=?",
                 [req.params.log_id]
@@ -222,13 +247,11 @@ router.put("/:log_id/review", async (req, res) => {
 
             const scheduleId = rows[0].schedule_id;
 
-            // Count assigned staff
             const [staff] = await db.execute(
                 "SELECT COUNT(*) AS total FROM schedule_staff WHERE schedule_id=?",
                 [scheduleId]
             );
 
-            // Count approved logs of assigned staff
             const [logs] = await db.execute(
                 `SELECT COUNT(*) AS total
                 FROM teaching_logs
@@ -242,7 +265,6 @@ router.put("/:log_id/review", async (req, res) => {
                 [scheduleId, scheduleId]
             );
 
-            // Mark schedule completed when all assigned staff logs are approved
             if (staff[0].total > 0 && staff[0].total === logs[0].total) {
                 await db.execute(
                     "UPDATE schedules SET status='COMPLETED' WHERE schedule_id=?",

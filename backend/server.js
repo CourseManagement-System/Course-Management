@@ -18,9 +18,6 @@ app.use("/auth", authRouter)
 app.use("/modules", moduleRouter)
 
 
-app.use("/logs",logsRouter)
-app.use("/auth", authRouter);
-app.use("/modules",moduleRouter)
 
 app.listen(process.env.PORT, (error) => {
     console.log(`Server started on port ${process.env.PORT}`)
